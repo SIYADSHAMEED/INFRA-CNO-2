@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { InventoryItem, InventoryStatus } from '../types';
+import { InventoryItem, InventoryStatus, InventoryCategory } from '../types';
 import { X, Save } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { guessCategoryFromName } from '../lib/supabase';
 
 interface AddInventoryModalProps {
   isOpen: boolean;
@@ -22,6 +23,7 @@ export const AddInventoryModal: React.FC<AddInventoryModalProps> = ({
   const [quantity, setQuantity] = useState(1);
   const [serialNumber, setSerialNumber] = useState('');
   const [status, setStatus] = useState<InventoryStatus>('Working');
+  const [category, setCategory] = useState<InventoryCategory>('INFRA');
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
 
   useEffect(() => {
@@ -30,14 +32,25 @@ export const AddInventoryModal: React.FC<AddInventoryModalProps> = ({
       setQuantity(editingItem.quantity);
       setSerialNumber(editingItem.serialNumber);
       setStatus(editingItem.status);
+      setCategory(editingItem.category || 'INFRA');
     } else {
       setItemName('');
       setQuantity(1);
       setSerialNumber('');
       setStatus('Working');
+      setCategory('INFRA');
     }
     setErrors({});
   }, [editingItem, isOpen]);
+
+  // Dynamic suggestion for category as user types equipment name
+  const handleItemNameChange = (val: string) => {
+    setItemName(val);
+    if (!editingItem) {
+      const suggested = guessCategoryFromName(val);
+      setCategory(suggested);
+    }
+  };
 
   if (!isOpen) return null;
 
@@ -59,6 +72,7 @@ export const AddInventoryModal: React.FC<AddInventoryModalProps> = ({
       quantity: Number(quantity),
       serialNumber: serialNumber.trim().toUpperCase(),
       status,
+      category,
     });
     onClose();
   };
@@ -112,7 +126,7 @@ export const AddInventoryModal: React.FC<AddInventoryModalProps> = ({
                   type="text"
                   placeholder="e.g. RF Amplifier Block, Huawei S5700"
                   value={itemName}
-                  onChange={(e) => setItemName(e.target.value)}
+                  onChange={(e) => handleItemNameChange(e.target.value)}
                   className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-hidden focus:ring-2 ${
                     errors.itemName
                       ? 'border-rose-300 focus:ring-rose-200'
@@ -158,22 +172,40 @@ export const AddInventoryModal: React.FC<AddInventoryModalProps> = ({
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1">
-                  Status Tracker
-                </label>
-                <select
-                  value={status}
-                  onChange={(e) => setStatus(e.target.value as InventoryStatus)}
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm bg-white focus:outline-hidden focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500"
-                >
-                  <option value="Working">Working</option>
-                  <option value="Ace9 Submitted">Ace9 Submitted</option>
-                  <option value="Scrapped">Scrapped</option>
-                </select>
-                <p className="text-[10px] text-gray-400 mt-1">
-                  * Select current lifecycle stage of this item.
-                </p>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1">
+                    Equipment Category / Tab
+                  </label>
+                  <select
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value as InventoryCategory)}
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm bg-white focus:outline-hidden focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500"
+                  >
+                    <option value="4G">4G Network</option>
+                    <option value="3G">3G Network</option>
+                    <option value="2G">2G Network</option>
+                    <option value="INFRA">INFRA (Tower/Power)</option>
+                    <option value="OFC">OFC (Fiber Cables)</option>
+                    <option value="OLT">OLT (GPON Terminal)</option>
+                    <option value="MAAN">MAAN (Metro SDH)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1">
+                    Status Tracker
+                  </label>
+                  <select
+                    value={status}
+                    onChange={(e) => setStatus(e.target.value as InventoryStatus)}
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm bg-white focus:outline-hidden focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500"
+                  >
+                    <option value="Working">Working</option>
+                    <option value="Ace9 Submitted">Ace9 Submitted</option>
+                    <option value="Scrapped">Scrapped</option>
+                  </select>
+                </div>
               </div>
 
               {/* Actions */}

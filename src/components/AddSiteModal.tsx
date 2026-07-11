@@ -20,6 +20,10 @@ export const AddSiteModal: React.FC<AddSiteModalProps> = ({
   const [code, setCode] = useState('');
   const [region, setRegion] = useState('South');
   const [address, setAddress] = useState('');
+  const [cefIp, setCefIp] = useState('');
+  const [cefGwIp, setCefGwIp] = useState('');
+  const [cefVlan, setCefVlan] = useState('');
+  const [mask, setMask] = useState('');
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
 
   useEffect(() => {
@@ -28,11 +32,19 @@ export const AddSiteModal: React.FC<AddSiteModalProps> = ({
       setCode(editingSite.code);
       setRegion(editingSite.region);
       setAddress(editingSite.address);
+      setCefIp(editingSite.cefIp || '');
+      setCefGwIp(editingSite.cefGwIp || '');
+      setCefVlan(editingSite.cefVlan ? String(editingSite.cefVlan) : '');
+      setMask(editingSite.mask ? String(editingSite.mask) : '');
     } else {
       setName('');
       setCode('');
       setRegion('South');
       setAddress('');
+      setCefIp('');
+      setCefGwIp('');
+      setCefVlan('');
+      setMask('');
     }
     setErrors({});
   }, [editingSite, isOpen]);
@@ -57,6 +69,10 @@ export const AddSiteModal: React.FC<AddSiteModalProps> = ({
       code: code.trim().toUpperCase(),
       region,
       address: address.trim(),
+      cefIp: cefIp.trim() || undefined,
+      cefGwIp: cefGwIp.trim() || undefined,
+      cefVlan: cefVlan.trim() ? parseInt(cefVlan.trim(), 10) : undefined,
+      mask: mask.trim() ? parseInt(mask.trim(), 10) : undefined,
     });
     onClose();
   };
@@ -172,6 +188,64 @@ export const AddSiteModal: React.FC<AddSiteModalProps> = ({
                   }`}
                 />
                 {errors.address && <p className="text-xs text-rose-500 mt-1">{errors.address}</p>}
+              </div>
+
+              {/* 4G Network routing fields */}
+              <div className="border-t border-slate-100 pt-4">
+                <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-3 flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
+                  4G CEF Router Parameters (Optional)
+                </h4>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">
+                      CEF IP Address
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. 10.144.189.84"
+                      value={cefIp}
+                      onChange={(e) => setCefIp(e.target.value)}
+                      className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-mono focus:outline-hidden focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 text-gray-800"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">
+                      Gateway IP (GW)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. 10.144.189.8"
+                      value={cefGwIp}
+                      onChange={(e) => setCefGwIp(e.target.value)}
+                      className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-mono focus:outline-hidden focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 text-gray-800"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">
+                      CEF VLAN ID
+                    </label>
+                    <input
+                      type="number"
+                      placeholder="e.g. 844"
+                      value={cefVlan}
+                      onChange={(e) => setCefVlan(e.target.value)}
+                      className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-mono focus:outline-hidden focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 text-gray-800"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">
+                      Subnet Mask (CIDR)
+                    </label>
+                    <input
+                      type="number"
+                      placeholder="e.g. 28"
+                      value={mask}
+                      onChange={(e) => setMask(e.target.value)}
+                      className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-mono focus:outline-hidden focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 text-gray-800"
+                    />
+                  </div>
+                </div>
               </div>
 
               {/* Actions */}

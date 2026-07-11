@@ -17,7 +17,8 @@ import {
   saveSitesToSupabase, 
   saveInventoryToSupabase,
   deleteSiteFromSupabase,
-  deleteInventoryFromSupabase
+  deleteInventoryFromSupabase,
+  guessCategoryFromName
 } from './lib/supabase';
 
 
@@ -74,7 +75,26 @@ export default function App() {
     }
 
     if (Array.isArray(parsedSites) && parsedSites.length > 4) {
-      setSites(parsedSites);
+      // Auto-migrate: enrich with 4G parameters from initialSites if missing
+      const migratedSites = parsedSites.map(site => {
+        const match = initialSites.find(s => s.code === site.code);
+        if (match && !site.cefIp) {
+          return {
+            ...site,
+            cefIp: match.cefIp,
+            cefGwIp: match.cefGwIp,
+            cefVlan: match.cefVlan,
+            mask: match.mask
+          };
+        }
+        return site;
+      });
+      setSites(migratedSites);
+      try {
+        localStorage.setItem('telecom_sites', JSON.stringify(migratedSites));
+      } catch (e) {
+        console.warn('Failed to save migrated sites to localStorage', e);
+      }
     } else {
       setSites(initialSites);
       try {
@@ -88,13 +108,19 @@ export default function App() {
     let parsedInventory: InventoryItem[] = [];
     try {
       if (savedInventory) {
-        parsedInventory = JSON.parse(savedInventory);
+        const rawInv = JSON.parse(savedInventory);
+        if (Array.isArray(rawInv)) {
+          parsedInventory = rawInv.map((item: any) => ({
+            ...item,
+            category: item.category || guessCategoryFromName(item.itemName),
+          }));
+        }
       }
     } catch (e) {
       console.warn('Failed to parse saved inventory', e);
     }
 
-    if (Array.isArray(parsedInventory) && Array.isArray(parsedSites) && parsedSites.length > 4) {
+    if (parsedInventory.length > 0 && Array.isArray(parsedSites) && parsedSites.length > 4) {
       setInventory(parsedInventory);
     } else {
       setInventory(initialInventory);

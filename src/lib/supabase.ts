@@ -64,6 +64,17 @@ export async function fetchSitesFromSupabase(): Promise<Site[] | null> {
   return data as Site[];
 }
 
+export function guessCategoryFromName(name: string): '4G' | '2G' | '3G' | 'INFRA' | 'OFC' | 'OLT' | 'MAAN' {
+  const lower = name.toLowerCase();
+  if (lower.includes('4g') || lower.includes('lte') || lower.includes('e-nodeb') || lower.includes('enodeb') || lower.includes('volte')) return '4G';
+  if (lower.includes('2g') || lower.includes('gsm') || lower.includes('bts')) return '2G';
+  if (lower.includes('3g') || lower.includes('nodeb') || lower.includes('node-b') || lower.includes('umts')) return '3G';
+  if (lower.includes('fiber') || lower.includes('ofc') || lower.includes('optical') || lower.includes('odf') || lower.includes('cable') || lower.includes('patch') || lower.includes('splitter')) return 'OFC';
+  if (lower.includes('olt') || lower.includes('gpon') || lower.includes('onu') || lower.includes('ont')) return 'OLT';
+  if (lower.includes('maan') || lower.includes('sdh') || lower.includes('transmission') || lower.includes('router') || lower.includes('switch') || lower.includes('mngmt') || lower.includes('management') || lower.includes('l2') || lower.includes('l3')) return 'MAAN';
+  return 'INFRA';
+}
+
 /**
  * Fetch all inventory from Supabase
  */
@@ -76,7 +87,14 @@ export async function fetchInventoryFromSupabase(): Promise<InventoryItem[] | nu
   if (error) {
     throw new Error(`Failed to fetch inventory: ${error.message}`);
   }
-  return data as InventoryItem[];
+  
+  // Gracefully ensure category is set even if not present in remote schema
+  const parsedData = (data || []).map((item: any) => ({
+    ...item,
+    category: item.category || guessCategoryFromName(item.itemName),
+  }));
+
+  return parsedData as InventoryItem[];
 }
 
 /**
@@ -130,6 +148,7 @@ export async function saveInventoryToSupabase(inventory: InventoryItem[]): Promi
       quantity: item.quantity,
       serialNumber: item.serialNumber,
       status: item.status,
+      category: item.category,
       lastUpdated: item.lastUpdated,
     })),
     { onConflict: 'id' }
@@ -181,7 +200,7 @@ CREATE TABLE IF NOT EXISTS public.sites (
     "createdAt" TIMESTAMPTZ DEFAULT NOW() NOT NULL
 );
 
--- 2. Create the INVENTORY table with Cascade Delete
+-- 2. Create the INVENTORY table with Cascade Delete and Category
 CREATE TABLE IF NOT EXISTS public.inventory (
     id TEXT PRIMARY KEY,
     "siteId" TEXT NOT NULL REFERENCES public.sites(id) ON DELETE CASCADE,
@@ -189,6 +208,7 @@ CREATE TABLE IF NOT EXISTS public.inventory (
     quantity INTEGER NOT NULL DEFAULT 0,
     "serialNumber" TEXT NOT NULL,
     status TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'INFRA',
     "lastUpdated" TIMESTAMPTZ DEFAULT NOW() NOT NULL
 );
 

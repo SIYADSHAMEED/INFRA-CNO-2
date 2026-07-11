@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Site, InventoryItem } from '../types';
-import { MapPin, ArrowRight, Plus, Search, Edit2, Trash2, Layers, Filter } from 'lucide-react';
+import { MapPin, ArrowRight, Plus, Search, Edit2, Trash2, Layers, Filter, X } from 'lucide-react';
 import { motion } from 'motion/react';
 
 interface SiteListProps {
@@ -27,10 +27,15 @@ export const SiteList: React.FC<SiteListProps> = ({
   const regions = ['All', ...Array.from(new Set(sites.map((s) => s.region)))];
 
   const filteredSites = sites.filter((site) => {
+    const searchLower = search.toLowerCase();
     const matchesSearch =
-      site.name.toLowerCase().includes(search.toLowerCase()) ||
-      site.code.toLowerCase().includes(search.toLowerCase()) ||
-      site.address.toLowerCase().includes(search.toLowerCase());
+      site.name.toLowerCase().includes(searchLower) ||
+      site.code.toLowerCase().includes(searchLower) ||
+      site.address.toLowerCase().includes(searchLower) ||
+      (site.cefIp && site.cefIp.toLowerCase().includes(searchLower)) ||
+      (site.cefGwIp && site.cefGwIp.toLowerCase().includes(searchLower)) ||
+      (site.cefVlan && String(site.cefVlan).includes(searchLower)) ||
+      (site.mask && String(site.mask).includes(searchLower));
     const matchesRegion = selectedRegion === 'All' || site.region === selectedRegion;
     return matchesSearch && matchesRegion;
   });
@@ -76,31 +81,62 @@ export const SiteList: React.FC<SiteListProps> = ({
       </div>
 
       {/* Search and Filters */}
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
-          <input
-            type="text"
-            placeholder="Search sites by code, name, location..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 text-gray-900 placeholder-gray-400"
-          />
+      <div className="space-y-2">
+        <div className="flex flex-col sm:flex-row gap-3">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
+            <input
+              type="text"
+              placeholder="Search by code, name, location, IP (e.g. 10.144) or VLAN..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full pl-9 pr-10 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 text-gray-900 placeholder-gray-400 shadow-2xs"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                className="absolute right-3 top-2.5 text-gray-400 hover:text-indigo-600 transition-colors p-0.5 rounded-full hover:bg-slate-100 cursor-pointer"
+                title="Clear search"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+          <div className="flex items-center gap-2 bg-white px-3 py-2 border border-slate-200 rounded-lg shadow-2xs">
+            <Filter className="h-3.5 w-3.5 text-gray-400" />
+            <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Region:</span>
+            <select
+              value={selectedRegion}
+              onChange={(e) => setSelectedRegion(e.target.value)}
+              className="text-xs bg-transparent border-0 font-medium text-gray-700 focus:outline-hidden cursor-pointer"
+            >
+              {regions.map((reg) => (
+                <option key={reg} value={reg}>
+                  {reg}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
-        <div className="flex items-center gap-2 bg-white px-3 py-2 border border-slate-200 rounded-lg">
-          <Filter className="h-3.5 w-3.5 text-gray-400" />
-          <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Region:</span>
-          <select
-            value={selectedRegion}
-            onChange={(e) => setSelectedRegion(e.target.value)}
-            className="text-xs bg-transparent border-0 font-medium text-gray-700 focus:outline-hidden cursor-pointer"
-          >
-            {regions.map((reg) => (
-              <option key={reg} value={reg}>
-                {reg}
-              </option>
-            ))}
-          </select>
+
+        {/* Search Results Summary */}
+        <div className="flex items-center justify-between text-[11px] text-slate-500 font-sans font-medium px-1">
+          <span>
+            Showing <b className="text-slate-800">{filteredSites.length}</b> of <b className="text-slate-800">{sites.length}</b> registered sites
+          </span>
+          {(search || selectedRegion !== 'All') && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch('');
+                setSelectedRegion('All');
+              }}
+              className="text-indigo-600 hover:text-indigo-800 font-bold hover:underline transition-colors cursor-pointer"
+            >
+              Reset Filters
+            </button>
+          )}
         </div>
       </div>
 
@@ -162,7 +198,7 @@ export const SiteList: React.FC<SiteListProps> = ({
                 </div>
 
                 {/* Mid row: Name and address */}
-                <div className="mb-4">
+                <div className="mb-3">
                   <h3 className="text-base font-bold text-gray-900 group-hover:text-indigo-600 transition-colors">
                     {site.name}
                   </h3>
@@ -170,6 +206,61 @@ export const SiteList: React.FC<SiteListProps> = ({
                     <MapPin className="h-3.5 w-3.5 text-slate-400 shrink-0 mt-0.5" />
                     <span className="truncate">{site.address}</span>
                   </p>
+                </div>
+
+                {/* 4G CEF Routing Specifications */}
+                {site.cefIp && (
+                  <div className="mb-4 bg-blue-50/50 border border-blue-100/60 rounded-xl p-3 text-[11px] font-sans">
+                    <div className="flex items-center gap-1.5 mb-2 pb-1 border-b border-blue-100/40">
+                      <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse shrink-0" />
+                      <span className="font-extrabold text-blue-700 uppercase tracking-wider text-[9px]">4G Router (CEF Link)</span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-slate-600">
+                      <div className="flex justify-between items-center">
+                        <span className="text-slate-400 font-medium">CEF IP:</span>
+                        <span className="font-mono font-bold text-slate-800">{site.cefIp}</span>
+                      </div>
+                      <div className="flex justify-between items-center">
+                        <span className="text-slate-400 font-medium">GW IP:</span>
+                        <span className="font-mono font-bold text-slate-800">{site.cefGwIp || '-'}</span>
+                      </div>
+                      <div className="flex justify-between items-center">
+                        <span className="text-slate-400 font-medium">VLAN:</span>
+                        <span className="font-mono font-bold text-slate-800">{site.cefVlan || '-'}</span>
+                      </div>
+                      <div className="flex justify-between items-center">
+                        <span className="text-slate-400 font-medium">Mask:</span>
+                        <span className="font-mono font-bold text-slate-800">/{site.mask || '-'}</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Active Category Badges Preview */}
+                <div className="flex flex-wrap gap-1.5 mb-4">
+                  {Array.from(new Set(
+                    inventory
+                      .filter((item) => item.siteId === site.id && item.quantity > 0)
+                      .map((item) => item.category || 'INFRA')
+                  )).map((cat) => {
+                    let style = 'bg-slate-50 text-slate-600 border-slate-200';
+                    if (cat === '4G') style = 'bg-blue-50/50 text-blue-600 border-blue-100';
+                    if (cat === '3G') style = 'bg-cyan-50/50 text-cyan-600 border-cyan-100';
+                    if (cat === '2G') style = 'bg-indigo-50/50 text-indigo-600 border-indigo-100';
+                    if (cat === 'INFRA') style = 'bg-amber-50/50 text-amber-600 border-amber-100';
+                    if (cat === 'OFC') style = 'bg-emerald-50/50 text-emerald-600 border-emerald-100';
+                    if (cat === 'OLT') style = 'bg-purple-50/50 text-purple-600 border-purple-100';
+                    if (cat === 'MAAN') style = 'bg-rose-50/50 text-rose-600 border-rose-100';
+                    
+                    return (
+                      <span 
+                        key={cat} 
+                        className={`inline-flex items-center px-2 py-0.5 rounded-md text-[9px] font-bold border tracking-wide uppercase ${style}`}
+                      >
+                        {cat}
+                      </span>
+                    );
+                  })}
                 </div>
 
                 {/* Footer stats summary */}
