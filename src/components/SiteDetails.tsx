@@ -44,7 +44,6 @@ export const SiteDetails: React.FC<SiteDetailsProps> = ({
 }) => {
   const [search, setSearch] = useState('');
   const [selectedStatus, setSelectedStatus] = useState<string>('All');
-  const [selectedCategoryTab, setSelectedCategoryTab] = useState<string>('All');
 
   const siteItems = inventory.filter((item) => item.siteId === site.id);
 
@@ -54,8 +53,7 @@ export const SiteDetails: React.FC<SiteDetailsProps> = ({
       item.itemName.toLowerCase().includes(search.toLowerCase()) ||
       item.serialNumber.toLowerCase().includes(search.toLowerCase());
     const matchesStatus = selectedStatus === 'All' || item.status === selectedStatus;
-    const matchesCategory = selectedCategoryTab === 'All' || item.category === selectedCategoryTab;
-    return matchesSearch && matchesStatus && matchesCategory;
+    return matchesSearch && matchesStatus;
   });
 
   const handleDownloadCSV = () => {
@@ -277,40 +275,6 @@ export const SiteDetails: React.FC<SiteDetailsProps> = ({
         </div>
       )}
 
-      {/* Category Tabs (4G 2G 3G INFRA OFC OLT MAAN) */}
-      <div className="border-b border-slate-200 pb-px">
-        <nav className="flex flex-wrap gap-1 md:gap-1.5" aria-label="Tabs">
-          {['All', '4G', '3G', '2G', 'INFRA', 'OFC', 'OLT', 'MAAN'].map((cat) => {
-            const count = cat === 'All' 
-              ? siteItems.length 
-              : siteItems.filter(item => item.category === cat).length;
-            const isActive = selectedCategoryTab === cat;
-            
-            return (
-              <button
-                key={cat}
-                type="button"
-                id={`tab-${cat.toLowerCase()}`}
-                onClick={() => setSelectedCategoryTab(cat)}
-                className={`flex items-center gap-1.5 px-3 md:px-4 py-2 text-xs font-bold uppercase tracking-wider rounded-t-lg border-t border-x transition-all duration-150 cursor-pointer ${
-                  isActive
-                    ? 'bg-white border-slate-200 text-indigo-600 border-b-2 border-b-indigo-600 font-extrabold shadow-xs'
-                    : 'bg-slate-50/50 border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-50 border-b border-b-slate-200'
-                }`}
-              >
-                <span>{cat}</span>
-                <span className={`inline-flex items-center justify-center px-1.5 py-0.5 text-[9px] font-bold rounded-full leading-none ${
-                  isActive 
-                    ? 'bg-indigo-100 text-indigo-700 font-extrabold' 
-                    : 'bg-slate-200/60 text-slate-600'
-                }`}>
-                  {count}
-                </span>
-              </button>
-            );
-          })}
-        </nav>
-      </div>
 
       {/* Search and Filters */}
       <div className="flex flex-col sm:flex-row gap-3">

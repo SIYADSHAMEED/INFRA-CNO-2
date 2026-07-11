@@ -87,7 +87,7 @@ export const SiteList: React.FC<SiteListProps> = ({
             <Search className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
             <input
               type="text"
-              placeholder="Search by code, name, location, IP (e.g. 10.144) or VLAN..."
+              placeholder="Search by site name, code, IP (e.g. 10.144), or VLAN..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-full pl-9 pr-10 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 text-gray-900 placeholder-gray-400 shadow-2xs"

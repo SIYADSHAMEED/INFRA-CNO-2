@@ -74,9 +74,9 @@ export default function App() {
       console.warn('Failed to parse saved telecom sites', e);
     }
 
-    if (Array.isArray(parsedSites) && parsedSites.length > 4) {
+    if (Array.isArray(parsedSites) && parsedSites.length > 0) {
       // Auto-migrate: enrich with 4G parameters from initialSites if missing
-      const migratedSites = parsedSites.map(site => {
+      const enrichedSites = parsedSites.map(site => {
         const match = initialSites.find(s => s.code === site.code);
         if (match && !site.cefIp) {
           return {
@@ -89,9 +89,16 @@ export default function App() {
         }
         return site;
       });
-      setSites(migratedSites);
+
+      // Ensure ALL 49 initialSites are present (by matching code)
+      const existingCodes = new Set(enrichedSites.map(s => s.code));
+      const missingInitial = initialSites.filter(s => !existingCodes.has(s.code));
+      
+      const finalSites = [...enrichedSites, ...missingInitial];
+
+      setSites(finalSites);
       try {
-        localStorage.setItem('telecom_sites', JSON.stringify(migratedSites));
+        localStorage.setItem('telecom_sites', JSON.stringify(finalSites));
       } catch (e) {
         console.warn('Failed to save migrated sites to localStorage', e);
       }
