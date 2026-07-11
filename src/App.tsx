@@ -48,19 +48,46 @@ export default function App() {
       }
     }
 
-    // Automatically upgrade if user has the old 4-site setup
-    if (savedSites && JSON.parse(savedSites).length > 4) {
-      setSites(JSON.parse(savedSites));
-    } else {
-      setSites(initialSites);
-      localStorage.setItem('telecom_sites', JSON.stringify(initialSites));
+    // Safely parse sites
+    let parsedSites: Site[] = [];
+    try {
+      if (savedSites) {
+        parsedSites = JSON.parse(savedSites);
+      }
+    } catch (e) {
+      console.warn('Failed to parse saved telecom sites', e);
     }
 
-    if (savedInventory && savedSites && JSON.parse(savedSites).length > 4) {
-      setInventory(JSON.parse(savedInventory));
+    if (Array.isArray(parsedSites) && parsedSites.length > 4) {
+      setSites(parsedSites);
+    } else {
+      setSites(initialSites);
+      try {
+        localStorage.setItem('telecom_sites', JSON.stringify(initialSites));
+      } catch (e) {
+        console.warn('Failed to save default sites to localStorage', e);
+      }
+    }
+
+    // Safely parse inventory
+    let parsedInventory: InventoryItem[] = [];
+    try {
+      if (savedInventory) {
+        parsedInventory = JSON.parse(savedInventory);
+      }
+    } catch (e) {
+      console.warn('Failed to parse saved inventory', e);
+    }
+
+    if (Array.isArray(parsedInventory) && Array.isArray(parsedSites) && parsedSites.length > 4) {
+      setInventory(parsedInventory);
     } else {
       setInventory(initialInventory);
-      localStorage.setItem('telecom_inventory', JSON.stringify(initialInventory));
+      try {
+        localStorage.setItem('telecom_inventory', JSON.stringify(initialInventory));
+      } catch (e) {
+        console.warn('Failed to save default inventory to localStorage', e);
+      }
     }
   }, []);
 
@@ -244,7 +271,7 @@ export default function App() {
             </div>
             <div>
               <h1 className="text-lg md:text-xl font-bold tracking-tight font-sans">
-                Telecom Inventory System
+                Chathannoor infra sub division 2
               </h1>
               <p className="text-[11px] text-slate-400 font-medium">
                 Infrastructure & Asset Management Portal

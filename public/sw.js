@@ -1,9 +1,9 @@
 // Passive service worker for PWA support and Android WebAPK install capability
 const CACHE_NAME = 'telecom-inv-v1';
 const ASSETS = [
-  '/',
-  '/index.html',
-  '/manifest.json'
+  './',
+  './index.html',
+  './manifest.json'
 ];
 
 self.addEventListener('install', (e) => {

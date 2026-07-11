@@ -67,19 +67,25 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onLogin }) => {
     // 2. Check registered accounts in localStorage
     const savedUsersStr = localStorage.getItem('registered_telecom_operators');
     if (savedUsersStr) {
-      const savedUsers = JSON.parse(savedUsersStr) as Array<OperatorSession & { password: string }>;
-      const matchedSaved = savedUsers.find(
-        (u) => u.email.toLowerCase() === email.trim().toLowerCase() && u.password === password
-      );
+      try {
+        const savedUsers = JSON.parse(savedUsersStr) as Array<OperatorSession & { password: string }>;
+        if (Array.isArray(savedUsers)) {
+          const matchedSaved = savedUsers.find(
+            (u) => u.email.toLowerCase() === email.trim().toLowerCase() && u.password === password
+          );
 
-      if (matchedSaved) {
-        onLogin({
-          name: matchedSaved.name,
-          email: matchedSaved.email,
-          role: matchedSaved.role,
-          operatorId: matchedSaved.operatorId,
-        });
-        return;
+          if (matchedSaved) {
+            onLogin({
+              name: matchedSaved.name,
+              email: matchedSaved.email,
+              role: matchedSaved.role,
+              operatorId: matchedSaved.operatorId,
+            });
+            return;
+          }
+        }
+      } catch (e) {
+        console.warn('Failed to parse registered operators', e);
       }
     }
 
@@ -110,11 +116,21 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onLogin }) => {
 
     // Save operator to registered operators
     const savedUsersStr = localStorage.getItem('registered_telecom_operators');
-    const savedUsers = savedUsersStr ? JSON.parse(savedUsersStr) : [];
+    let savedUsers: any[] = [];
+    try {
+      if (savedUsersStr) {
+        savedUsers = JSON.parse(savedUsersStr);
+      }
+    } catch (e) {
+      console.warn('Failed to parse saved users during registration', e);
+    }
+    if (!Array.isArray(savedUsers)) {
+      savedUsers = [];
+    }
 
     // Check if email already registered
     const exists = savedUsers.some(
-      (u: any) => u.email.toLowerCase() === newOperator.email.toLowerCase()
+      (u: any) => u.email && u.email.toLowerCase() === newOperator.email.toLowerCase()
     ) || demoAccounts.some(
       (acc) => acc.email.toLowerCase() === newOperator.email.toLowerCase()
     );
@@ -125,7 +141,11 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onLogin }) => {
     }
 
     savedUsers.push(newOperator);
-    localStorage.setItem('registered_telecom_operators', JSON.stringify(savedUsers));
+    try {
+      localStorage.setItem('registered_telecom_operators', JSON.stringify(savedUsers));
+    } catch (e) {
+      console.warn('Failed to write registered user to localStorage', e);
+    }
 
     // Instantly log in
     onLogin({
@@ -161,7 +181,7 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onLogin }) => {
             <Server className="h-7 w-7 animate-pulse" />
           </motion.div>
           <h1 className="text-xl md:text-2xl font-bold tracking-tight text-white font-sans">
-            Telecom Inventory Manager
+            Chathannoor infra sub division 2
           </h1>
           <p className="text-xs text-slate-400 mt-1 uppercase tracking-widest font-semibold">
             Infrastructure Access Portal
