@@ -6,9 +6,20 @@ import { SiteList } from './components/SiteList';
 import { SiteDetails } from './components/SiteDetails';
 import { AddSiteModal } from './components/AddSiteModal';
 import { AddInventoryModal } from './components/AddInventoryModal';
-import { HardDrive, Server, ShieldCheck, RefreshCw, Layers } from 'lucide-react';
+import { HardDrive, Server, ShieldCheck, RefreshCw, Layers, Database } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { LoginPortal } from './components/LoginPortal';
+import { SupabaseModal } from './components/SupabaseModal';
+import { 
+  isSupabaseConfigured, 
+  fetchSitesFromSupabase, 
+  fetchInventoryFromSupabase,
+  saveSitesToSupabase, 
+  saveInventoryToSupabase,
+  deleteSiteFromSupabase,
+  deleteInventoryFromSupabase
+} from './lib/supabase';
+
 
 interface OperatorSession {
   name: string;
@@ -30,6 +41,10 @@ export default function App() {
 
   const [isInventoryModalOpen, setIsInventoryModalOpen] = useState(false);
   const [editingInventory, setEditingInventory] = useState<InventoryItem | null>(null);
+  
+  // Supabase states
+  const [isSupabaseModalOpen, setIsSupabaseModalOpen] = useState(false);
+  const [isSupabaseConnected, setIsSupabaseConnected] = useState(false);
 
   // Sync state indication
   const [isSyncing, setIsSyncing] = useState(false);
@@ -89,6 +104,27 @@ export default function App() {
         console.warn('Failed to save default inventory to localStorage', e);
       }
     }
+
+    // --- Automatic Supabase Cloud Sync on Mount ---
+    if (isSupabaseConfigured) {
+      setIsSyncing(true);
+      Promise.all([fetchSitesFromSupabase(), fetchInventoryFromSupabase()])
+        .then(([remoteSites, remoteInventory]) => {
+          if (remoteSites && remoteInventory) {
+            setSites(remoteSites);
+            setInventory(remoteInventory);
+            localStorage.setItem('telecom_sites', JSON.stringify(remoteSites));
+            localStorage.setItem('telecom_inventory', JSON.stringify(remoteInventory));
+            setIsSupabaseConnected(true);
+          }
+        })
+        .catch((err) => {
+          console.warn('Auto-fetch from Supabase failed. DB schema might need setting up:', err.message);
+        })
+        .finally(() => {
+          setIsSyncing(false);
+        });
+    }
   }, []);
 
   const handleLogin = (session: OperatorSession) => {
@@ -121,12 +157,24 @@ export default function App() {
     setSites(updatedSites);
     localStorage.setItem('telecom_sites', JSON.stringify(updatedSites));
     triggerSyncFlash();
+
+    if (isSupabaseConfigured) {
+      saveSitesToSupabase(updatedSites).catch((err) => {
+        console.warn('Supabase auto-sync failed (is the table created in Supabase?):', err.message);
+      });
+    }
   };
 
   const saveInventoryToLocal = (updatedInventory: InventoryItem[]) => {
     setInventory(updatedInventory);
     localStorage.setItem('telecom_inventory', JSON.stringify(updatedInventory));
     triggerSyncFlash();
+
+    if (isSupabaseConfigured) {
+      saveInventoryToSupabase(updatedInventory).catch((err) => {
+        console.warn('Supabase auto-sync failed (is the table created in Supabase?):', err.message);
+      });
+    }
   };
 
   const triggerSyncFlash = () => {
@@ -164,6 +212,12 @@ export default function App() {
     // Delete associated inventory items
     const updatedInventory = inventory.filter((item) => item.siteId !== siteId);
     saveInventoryToLocal(updatedInventory);
+
+    if (isSupabaseConfigured) {
+      deleteSiteFromSupabase(siteId).catch((err) => {
+        console.warn('Supabase delete failed:', err.message);
+      });
+    }
 
     // If currently looking at this deleted site, back out
     if (selectedSiteId === siteId) {
@@ -215,6 +269,12 @@ export default function App() {
   const handleDeleteInventory = (itemId: string) => {
     const updatedInventory = inventory.filter((item) => item.id !== itemId);
     saveInventoryToLocal(updatedInventory);
+
+    if (isSupabaseConfigured) {
+      deleteInventoryFromSupabase(itemId).catch((err) => {
+        console.warn('Supabase delete failed:', err.message);
+      });
+    }
   };
 
   const handleUpdateStatus = (itemId: string, status: InventoryStatus) => {
@@ -290,6 +350,28 @@ export default function App() {
             >
               <RefreshCw className="h-3 w-3 text-indigo-400" />
               Reset to 49 Sites
+            </button>
+
+            {/* Supabase Database Settings Trigger */}
+            <button
+              type="button"
+              id="supabase-panel-btn"
+              onClick={() => setIsSupabaseModalOpen(true)}
+              className={`flex items-center gap-1.5 border px-2.5 py-1 rounded-md text-[10px] font-bold uppercase transition-all duration-150 cursor-pointer ${
+                isSupabaseConfigured
+                  ? isSupabaseConnected
+                    ? 'bg-emerald-950/40 hover:bg-emerald-950/80 text-emerald-300 border-emerald-700/40 font-mono'
+                    : 'bg-indigo-950/40 hover:bg-indigo-950/80 text-indigo-300 border-indigo-700/40 font-mono'
+                  : 'bg-amber-950/40 hover:bg-amber-950/80 text-amber-300 border-amber-700/40 font-mono'
+              }`}
+              title="Configure Supabase Database integration"
+            >
+              <Database className="h-3 w-3 text-emerald-400" />
+              {isSupabaseConfigured 
+                ? isSupabaseConnected 
+                  ? 'SUPABASE ONLINE' 
+                  : 'SUPABASE DISCONNECTED' 
+                : 'CONNECT SUPABASE'}
             </button>
 
             {/* Sync State Indicator */}
@@ -410,6 +492,21 @@ export default function App() {
         onSave={handleSaveInventory}
         editingItem={editingInventory}
         siteName={activeSite ? activeSite.name : ''}
+      />
+
+      <SupabaseModal
+        isOpen={isSupabaseModalOpen}
+        onClose={() => setIsSupabaseModalOpen(false)}
+        localSites={sites}
+        localInventory={inventory}
+        onSyncComplete={(pulledSites, pulledInventory) => {
+          setSites(pulledSites);
+          setInventory(pulledInventory);
+          localStorage.setItem('telecom_sites', JSON.stringify(pulledSites));
+          localStorage.setItem('telecom_inventory', JSON.stringify(pulledInventory));
+          setIsSupabaseConnected(true);
+          triggerSyncFlash();
+        }}
       />
     </div>
   );
