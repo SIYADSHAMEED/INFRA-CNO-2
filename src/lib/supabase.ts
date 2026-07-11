@@ -1,8 +1,23 @@
 import { createClient } from '@supabase/supabase-js';
 import { Site, InventoryItem } from '../types';
 
-export const supabaseUrl = (import.meta as any).env.VITE_SUPABASE_URL;
-export const supabaseAnonKey = (import.meta as any).env.VITE_SUPABASE_ANON_KEY;
+const rawSupabaseUrl = (import.meta as any).env.VITE_SUPABASE_URL;
+const rawSupabaseAnonKey = (import.meta as any).env.VITE_SUPABASE_ANON_KEY;
+
+function sanitizeSupabaseUrl(url: string | undefined): string {
+  if (!url) return '';
+  let cleanUrl = url.trim();
+  // Remove trailing slashes
+  cleanUrl = cleanUrl.replace(/\/+$/, '');
+  // Remove /rest/v1 if it is appended (case-insensitive)
+  cleanUrl = cleanUrl.replace(/\/rest\/v1$/i, '');
+  // Remove trailing slashes again just in case
+  cleanUrl = cleanUrl.replace(/\/+$/, '');
+  return cleanUrl;
+}
+
+export const supabaseUrl = sanitizeSupabaseUrl(rawSupabaseUrl);
+export const supabaseAnonKey = rawSupabaseAnonKey ? rawSupabaseAnonKey.trim() : '';
 
 // Check if credentials exist and are valid URL/non-empty placeholders
 const hasCredentials =
