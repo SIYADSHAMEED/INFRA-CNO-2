@@ -1,0 +1,6 @@
+{
+  "name": "Telecom Inventory Manager",
+  "description": "A clean and modern web application to store and track telecom inventory site-wise with status tracking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
